@@ -171,6 +171,7 @@ async function add(pid) {
   $("#back").onclick = () => (location.hash = "#/p/" + pid);
   const run = async (files) => {
     if (!files.length) return; const st = $("#st"); const ids = [];
+    if (files.length > 5) return (st.innerHTML = `<div class="err">5 fichiers maximum à la fois.</div>`);
     try {
       for (let i = 0; i < files.length; i++) {
         st.innerHTML = `<div class="card">⏳ Envoi ${i + 1}/${files.length}…</div>`;
@@ -196,7 +197,7 @@ function review(pid, drafts, i) {
   const d = drafts[i];
   app.innerHTML = `<h1>Vérifie la leçon ${drafts.length > 1 ? `(${i + 1}/${drafts.length})` : ""}</h1>
     <label>Matière</label><select id="s">${Object.keys(SUBJECTS).map((s) => `<option ${s === d.subject ? "selected" : ""}>${h(s)}</option>`).join("")}</select>
-    <label>Titre</label><input id="t" value="${h(d.title)}"><label>Date</label><input id="d" type="date" value="${new Date().toISOString().slice(0, 10)}">
+    <label>Titre</label><input id="t" value="${h(d.title)}"><label>Date</label><input id="d" type="date" value="${new Date().toLocaleDateString("sv")}">
     <label>Texte</label><textarea id="c">${h(d.content)}</textarea><label>À retenir</label><textarea id="r" style="min-height:80px">${h(d.summary)}</textarea>
     <div class="err" id="e"></div><div class="row" style="margin-top:12px"><button class="pri grow" id="ok">Valider</button><button id="no">Annuler</button></div>`;
   $("#no").onclick = () => (location.hash = "#/p/" + pid);
