@@ -166,7 +166,7 @@ async function shrink(file) { // réduit les photos (≤2000 px, JPEG) : accél�
 async function add(pid) {
   app.innerHTML = `<div class="top"><button id="back">←</button><h1>Ajouter une leçon</h1><span></span></div>
     <div class="card"><label style="margin-top:0">📷 Photo du cahier</label><input id="cam" type="file" accept="image/*" capture="environment">
-    <label>📁 Fichiers (photos, PDF, audio, texte) — plusieurs possibles</label><input id="fil" type="file" multiple accept="image/*,application/pdf,audio/*,text/plain"></div>
+    <label>📁 Fichiers (photos, PDF, Word, PowerPoint, audio, texte) — plusieurs possibles</label><input id="fil" type="file" multiple accept="image/*,application/pdf,audio/*,text/plain,.docx,.pptx"></div>
     <div id="st"></div>`;
   $("#back").onclick = () => (location.hash = "#/p/" + pid);
   const run = async (files) => {
