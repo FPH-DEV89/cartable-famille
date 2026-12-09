@@ -248,9 +248,10 @@ async function quiz(lid) {
 // ---------- espace parent
 async function parent() {
   if (!isParent()) return (location.hash = "#/");
-  const [ps, inv] = await Promise.all([rpc("cartable_profiles_list", { k: K }), rpc("cartable_invites_list", P())]);
+  const [ps, inv, dash] = await Promise.all([rpc("cartable_profiles_list", { k: K }), rpc("cartable_invites_list", P()), rpc("cartable_dashboard", P())]);
   const now = Date.now();
   app.innerHTML = `<div class="top"><button id="back">←</button><h1>Espace parent</h1><button id="lock">Verrouiller</button></div>
+    ${dash.length ? `<h2>Avancement</h2>${dash.map((d) => `<div class="card dash" data-go="${h(d.profile_id)}" style="cursor:pointer"><b>${h(d.emoji)} ${h(d.name)}</b><div class="muted">${d.lessons} leçon${d.lessons > 1 ? "s" : ""} · ${d.to_review} à revoir · <b>${d.due_today} à réviser aujourd'hui</b></div><div class="muted">${d.last_quiz_at ? `Dernier quiz : ${h(fdate(d.last_quiz_at.slice(0, 10)))} · moyenne ${d.avg_pct}%` : "Aucun quiz"}</div></div>`).join("")}` : ""}
     <h2>Profils</h2>${ps.map((p) => `<div class="card row"><span style="font-size:30px">${h(p.emoji)}</span><b class="grow">${h(p.name)}</b><button data-e="${h(p.id)}">✏️</button><button class="dng" data-d="${h(p.id)}">🗑</button></div>`).join("")}
     <button id="np">＋ Nouveau profil</button>
     <h2>Inviter un appareil</h2><div class="card"><div class="muted">Lien à usage unique, valable 7 jours : l'appareil qui l'ouvre accède au cartable 30 jours.</div>
@@ -259,6 +260,7 @@ async function parent() {
       return `<div class="card row"><span class="grow">${h(i.label || "—")} <span class="muted">· ${st}</span></span>${st === "active" ? `<button class="dng" data-r="${h(i.id)}">Révoquer</button>` : ""}</div>`; }).join("")}
     <h2>Données</h2><button id="ex">⬇️ Exporter tout (JSON)</button>`;
   $("#back").onclick = () => (location.hash = "#/"); $("#lock").onclick = logoutParent;
+  app.querySelectorAll("[data-go]").forEach((c) => (c.onclick = () => (location.hash = "#/p/" + c.dataset.go)));
   $("#np").onclick = () => profForm();
   app.querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => profForm(ps.find((p) => p.id === b.dataset.e))));
   app.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => guarded(async () => {
