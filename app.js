@@ -70,6 +70,7 @@ async function logoutParent() { try { await rpc("cartable_parent_logout", P()); 
 // ---------- routes
 window.addEventListener("hashchange", () => { if (K) route(); else gate(); });
 function route() {
+  window.speechSynthesis?.cancel();
   const [, a, b] = location.hash.split("/");
   const go = { "": home, p: profile, l: lesson, add: add, quiz: quiz, parent: parent }[a || ""] || home;
   guarded(() => go(b));
@@ -111,12 +112,18 @@ async function lesson(id) {
     <div style="margin-top:10px">${tag(l.subject)} <span class="muted">${l.status === "acquis" ? "✅ acquise" : "📖 à revoir"}</span></div>
     <h1>${h(l.title)}</h1>
     ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre>${h(l.summary)}</pre></div>` : ""}
-    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button></div>
+    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${window.speechSynthesis && (l.content || l.summary) ? `<button id="say">🔊 Lire</button>` : ""}</div>
     <h2>Texte</h2><div class="card"><pre>${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
   $("#back").onclick = () => (location.hash = "#/p/" + l.profile_id);
   $("#quiz").onclick = () => (location.hash = "#/quiz/" + id);
+  $("#say")?.addEventListener("click", () => {
+    const ss = speechSynthesis;
+    if (ss.speaking) return ss.cancel();
+    const u = new SpeechSynthesisUtterance([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". "));
+    u.lang = "fr-FR"; ss.speak(u);
+  });
   $("#edit").onclick = () => guarded(async () => { if (!isParent() && !(await askPin())) return; editLesson(l); });
   $("#del").onclick = () => guarded(async () => {
     if (!isParent() && !(await askPin())) return;
