@@ -112,7 +112,7 @@ async function lesson(id) {
     <div style="margin-top:10px">${tag(l.subject)} <span class="muted">${l.status === "acquis" ? "✅ acquise" : "📖 à revoir"}</span></div>
     <h1>${h(l.title)}</h1>
     ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre>${h(l.summary)}</pre></div>` : ""}
-    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${window.speechSynthesis && (l.content || l.summary) ? `<button id="say">🔊 Lire</button>` : ""}</div>
+    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${window.speechSynthesis && (l.content || l.summary) ? `<button id="say">🔊 Écouter la leçon</button>` : ""}</div>
     <h2>Texte</h2><div class="card"><pre>${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
@@ -123,9 +123,9 @@ async function lesson(id) {
     const ss = speechSynthesis, btn = $("#say");
     const run = ++runId; // ignore les callbacks tardifs d'une lecture annulée
     ss.cancel();
-    if (talking) { talking = false; btn.textContent = "🔊 Lire"; return; }
+    if (talking) { talking = false; btn.textContent = "🔊 Écouter la leçon"; return; }
     talking = true; btn.textContent = "⏹ Stop";
-    const done = () => { if (run === runId) { talking = false; btn.textContent = "🔊 Lire"; } };
+    const done = () => { if (run === runId) { talking = false; btn.textContent = "🔊 Écouter la leçon"; } };
     const fr = ss.getVoices().find((v) => v.lang.startsWith("fr"));
     // phrases séparées: iOS coupe les très longs textes
     const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]+[.!?]*/g) || []).filter((x) => x.trim());
