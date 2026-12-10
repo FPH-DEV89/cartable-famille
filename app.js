@@ -59,7 +59,7 @@ function askPin() {
       try {
         const t = await rpc("cartable_parent_login", { k: K, pin: pin.value });
         if (!t) { d.querySelector("#pe").textContent = "Code incorrect."; return; }
-        TOK = t; sessionStorage.setItem("cartable_tok", t); d.close(); res(true); route();
+        TOK = t; sessionStorage.setItem("cartable_tok", t); d.close(); res(true); setTimeout(route, 0); // après le changement de hash des appelants
       } catch (e) { d.querySelector("#pe").textContent = /locked/.test(e.message) ? "Trop d'essais. Réessaie dans 15 minutes." : e.message; }
     };
   }));
