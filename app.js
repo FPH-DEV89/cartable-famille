@@ -112,6 +112,7 @@ async function lesson(id) {
     <h1>${h(l.title)}</h1>
     ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre>${h(l.summary)}</pre></div>` : ""}
     <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${(l.content || l.summary) ? `<button id="say">🔊 Écouter la leçon</button>` : ""}</div>
+    <div id="tl" hidden style="margin-top:10px"><progress id="tlb" value="0" max="1" style="width:100%"></progress><div class="muted" id="tlt" style="text-align:right"></div></div>
     <h2>Texte</h2><div class="card"><pre>${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
@@ -119,19 +120,29 @@ async function lesson(id) {
   $("#quiz").onclick = () => (location.hash = "#/quiz/" + id);
   // <audio> (et non speechSynthesis): joue même avec le mode silencieux iPhone; play() du 1er morceau dans le geste tactile
   let au = null;
-  const stop = () => { if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; };
+  const stop = () => { if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; if ($("#tl")) $("#tl").hidden = true; };
   $("#say")?.addEventListener("click", () => {
     if (au) return stop();
     const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]{1,180}(?:[.!?]+|\s|$)/g) || []).map((x) => x.trim()).filter(Boolean);
     if (!parts.length) return;
     $("#say").textContent = "⏹ Stop";
-    let i = 0;
+    let i = 0, doneSec = 0, doneChars = 0;
+    $("#tl").hidden = false;
+    const mmss = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+    // estimation: débit (caractères/s) mesuré sur les morceaux déjà lus, 15 par défaut
+    const tick = () => {
+      const rate = doneSec > 1 ? doneChars / doneSec : 15, cur = parts[i - 1].length;
+      const rest = (au.duration || cur / rate) - au.currentTime + parts.slice(i).join("").length / rate;
+      const el = doneSec + au.currentTime;
+      $("#tlb").max = el + rest; $("#tlb").value = el; $("#tlt").textContent = mmss(el) + " · reste " + mmss(rest);
+    };
     const next = () => {
+      if (i) { doneSec += au.duration || 0; doneChars += parts[i - 1].length; }
       if (i >= parts.length) return stop();
       au.src = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(parts[i++]);
       au.play().catch(() => { toast?.("Son indisponible"); stop(); });
     };
-    au = new Audio(); au.onended = next; au.onerror = () => { toast?.("Son indisponible"); stop(); };
+    au = new Audio(); au.ontimeupdate = tick; au.onended = next; au.onerror = () => { toast?.("Son indisponible"); stop(); };
     next();
   });
   addEventListener("hashchange", stop, { once: true });
