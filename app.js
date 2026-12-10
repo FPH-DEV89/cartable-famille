@@ -118,20 +118,24 @@ async function lesson(id) {
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
   $("#back").onclick = () => (location.hash = "#/p/" + l.profile_id);
   $("#quiz").onclick = () => (location.hash = "#/quiz/" + id);
-  let talking = false; // flag propre: ss.speaking reste bloqué à true sur iOS Safari
+  let talking = false, runId = 0; // flag propre: ss.speaking reste bloqué à true sur iOS Safari
   $("#say")?.addEventListener("click", () => {
     const ss = speechSynthesis, btn = $("#say");
+    const run = ++runId; // ignore les callbacks tardifs d'une lecture annulée
     ss.cancel();
     if (talking) { talking = false; btn.textContent = "🔊 Lire"; return; }
     talking = true; btn.textContent = "⏹ Stop";
+    const done = () => { if (run === runId) { talking = false; btn.textContent = "🔊 Lire"; } };
     const fr = ss.getVoices().find((v) => v.lang.startsWith("fr"));
     // phrases séparées: iOS coupe les très longs textes
     const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]+[.!?]*/g) || []).filter((x) => x.trim());
     parts.forEach((t, i) => {
       const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (fr) u.voice = fr;
-      if (i === parts.length - 1) u.onend = u.onerror = () => { talking = false; btn.textContent = "🔊 Lire"; };
-      ss.speak(u);
+      if (i === parts.length - 1) u.onend = u.onerror = done;
+      // iOS: speak() dans le même tick que cancel() reste muet
+      setTimeout(() => run === runId && ss.speak(u), 150);
     });
+    ss.resume();
   });
   $("#edit").onclick = () => guarded(async () => { if (!isParent() && !(await askPin())) return; editLesson(l); });
   $("#del").onclick = () => guarded(async () => {
