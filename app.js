@@ -70,7 +70,6 @@ async function logoutParent() { try { await rpc("cartable_parent_logout", P()); 
 // ---------- routes
 window.addEventListener("hashchange", () => { if (K) route(); else gate(); });
 function route() {
-  window.speechSynthesis?.cancel();
   const [, a, b] = location.hash.split("/");
   const go = { "": home, p: profile, l: lesson, add: add, quiz: quiz, parent: parent }[a || ""] || home;
   guarded(() => go(b));
@@ -112,31 +111,30 @@ async function lesson(id) {
     <div style="margin-top:10px">${tag(l.subject)} <span class="muted">${l.status === "acquis" ? "✅ acquise" : "📖 à revoir"}</span></div>
     <h1>${h(l.title)}</h1>
     ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre>${h(l.summary)}</pre></div>` : ""}
-    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${window.speechSynthesis && (l.content || l.summary) ? `<button id="say">🔊 Écouter la leçon</button>` : ""}</div>
+    <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${(l.content || l.summary) ? `<button id="say">🔊 Écouter la leçon</button>` : ""}</div>
     <h2>Texte</h2><div class="card"><pre>${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
   $("#back").onclick = () => (location.hash = "#/p/" + l.profile_id);
   $("#quiz").onclick = () => (location.hash = "#/quiz/" + id);
-  let talking = false, runId = 0; // flag propre: ss.speaking reste bloqué à true sur iOS Safari
+  // <audio> (et non speechSynthesis): joue même avec le mode silencieux iPhone; play() du 1er morceau dans le geste tactile
+  let au = null;
+  const stop = () => { if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; };
   $("#say")?.addEventListener("click", () => {
-    const ss = speechSynthesis, btn = $("#say");
-    const run = ++runId; // ignore les callbacks tardifs d'une lecture annulée
-    ss.cancel();
-    if (talking) { talking = false; btn.textContent = "🔊 Écouter la leçon"; return; }
-    talking = true; btn.textContent = "⏹ Stop";
-    const done = () => { if (run === runId) { talking = false; btn.textContent = "🔊 Écouter la leçon"; } };
-    const fr = ss.getVoices().find((v) => v.lang.startsWith("fr"));
-    // phrases séparées: iOS coupe les très longs textes
-    const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]+[.!?]*/g) || []).filter((x) => x.trim());
-    parts.forEach((t, i) => {
-      const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (fr) u.voice = fr;
-      if (i === parts.length - 1) u.onend = u.onerror = done;
-      // iOS: speak() dans le même tick que cancel() reste muet
-      setTimeout(() => run === runId && ss.speak(u), 150);
-    });
-    ss.resume();
+    if (au) return stop();
+    const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]{1,180}(?:[.!?]+|\s|$)/g) || []).map((x) => x.trim()).filter(Boolean);
+    if (!parts.length) return;
+    $("#say").textContent = "⏹ Stop";
+    let i = 0;
+    const next = () => {
+      if (i >= parts.length) return stop();
+      au.src = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(parts[i++]);
+      au.play().catch(() => { toast?.("Son indisponible"); stop(); });
+    };
+    au = new Audio(); au.onended = next; au.onerror = () => { toast?.("Son indisponible"); stop(); };
+    next();
   });
+  addEventListener("hashchange", stop, { once: true });
   $("#edit").onclick = () => guarded(async () => { if (!isParent() && !(await askPin())) return; editLesson(l); });
   $("#del").onclick = () => guarded(async () => {
     if (!isParent() && !(await askPin())) return;
