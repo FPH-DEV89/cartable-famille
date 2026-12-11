@@ -110,11 +110,11 @@ async function lesson(id) {
   app.innerHTML = `<div class="top"><button id="back">←</button><span class="muted">${h(fdate(l.lesson_date))}</span></div>
     <div style="margin-top:10px">${tag(l.subject)} <span class="muted">${l.status === "acquis" ? "✅ acquise" : "📖 à revoir"}</span></div>
     <h1>${h(l.title)}</h1>
-    ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre>${h(l.summary)}</pre></div>` : ""}
+    ${l.summary ? `<div class="card" style="background:#FFF7E6"><b>À retenir</b><pre id="ts">${h(l.summary)}</pre></div>` : ""}
     <div class="row"><button class="pri grow" id="quiz">🧠 Réviser (quiz)</button>${(l.content || l.summary) ? `<button id="say">🔊 Écouter la leçon</button><button id="pz" hidden>⏸ Pause</button>` : ""}</div>
     <label class="muted" style="display:block;margin-top:10px">🐢 Vitesse <b id="vv"></b><input id="vs" type="range" min="0.5" max="1.1" step="0.05" style="width:100%"></label>
     <div id="tl" hidden style="margin-top:10px"><progress id="tlb" value="0" max="1" style="width:100%"></progress><div class="muted" id="tlt" style="text-align:right"></div></div>
-    <h2>Texte</h2><div class="card"><pre>${h(l.content) || "<i>(vide)</i>"}</pre></div>
+    <h2>Texte</h2><div class="card"><pre id="tc">${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="row" style="margin-top:16px"><button id="edit">✏️ Modifier</button><button class="dng" id="del">🗑 Supprimer</button></div>`;
   $("#back").onclick = () => (location.hash = "#/p/" + l.profile_id);
@@ -123,7 +123,21 @@ async function lesson(id) {
   let au = null, V = +localStorage.cartableV || 0.75; // lent par défaut (enfant de 6 ans), réglable et mémorisé
   const vs = $("#vs"); vs.value = V; $("#vv").textContent = Math.round(V * 100) + " %";
   vs.oninput = () => { V = +vs.value; localStorage.cartableV = V; $("#vv").textContent = Math.round(V * 100) + " %"; if (au) au.playbackRate = V; };
-  const stop = () => { if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; if ($("#tl")) $("#tl").hidden = $("#pz").hidden = true; };
+  // surligne le morceau lu dans "À retenir"/"Texte" (curseur par bloc: évite de retomber sur une phrase répétée)
+  const blocks = [["#ts", l.summary], ["#tc", l.content]].map(([q, t]) => ({ el: $(q), t: t || "", pos: 0 }));
+  const hl = (p) => {
+    blocks.forEach((b) => { if (b.el) b.el.innerHTML = h(b.t); });
+    if (!p.replace(/^À retenir\.\s*/, "")) return;
+    for (const b of blocks) {
+      const k = b.t.indexOf(p.replace(/^À retenir\.\s*/, ""), b.pos);
+      if (k < 0 || !b.el) continue;
+      const e = k + p.replace(/^À retenir\.\s*/, "").length; b.pos = e;
+      b.el.innerHTML = h(b.t.slice(0, k)) + "<mark>" + h(b.t.slice(k, e)) + "</mark>" + h(b.t.slice(e));
+      b.el.querySelector("mark").scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+  };
+  const stop = () => { blocks.forEach((b) => { if (b.el) b.el.innerHTML = h(b.t); }); blocks.forEach((b) => (b.pos = 0)); if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; if ($("#tl")) $("#tl").hidden = $("#pz").hidden = true; };
   $("#say")?.addEventListener("click", () => {
     if (au) return stop();
     const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]{1,180}(?:[.!?]+|\s|$)/g) || []).map((x) => x.trim()).filter(Boolean);
@@ -144,6 +158,7 @@ async function lesson(id) {
       if (i) { doneSec += au.duration || 0; doneChars += parts[i - 1].length; }
       if (i >= parts.length) return stop();
       au.defaultPlaybackRate = au.playbackRate = V;
+      hl(parts[i]);
       au.src = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(parts[i++]);
       au.play().catch(() => { toast?.("Son indisponible"); stop(); });
     };
