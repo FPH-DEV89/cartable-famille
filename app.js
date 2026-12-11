@@ -138,11 +138,16 @@ async function lesson(id) {
     }
   };
   const stop = () => { blocks.forEach((b) => { if (b.el) b.el.innerHTML = h(b.t); }); blocks.forEach((b) => (b.pos = 0)); if (au) { au.onended = au.onerror = null; au.pause(); au = null; } const b = $("#say"); if (b) b.textContent = "🔊 Écouter la leçon"; if ($("#tl")) $("#tl").hidden = $("#pz").hidden = true; };
-  $("#say")?.addEventListener("click", () => {
+  $("#say")?.addEventListener("click", async () => {
     if (au) return stop();
     const parts = ([l.summary && "À retenir. " + l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]{1,180}(?:[.!?]+|\s|$)/g) || []).map((x) => x.trim()).filter(Boolean);
     if (!parts.length) return;
     $("#say").textContent = "⏹ Stop";
+    // iOS: l'élément doit démarrer dans le geste tactile; on le "réveille" avant l'attente réseau
+    au = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA="); au.play().catch(() => {});
+    let urls = []; // MP3 neuronaux en cache (générés par scripts/tts_sync.py); '' => repli sur la voix Google
+    try { urls = (await edge({ action: "tts", k: K, texts: parts })).urls; } catch (e) { if (e instanceof Forbidden) throw e; }
+    if (!au) return; // Stop pressé pendant le chargement
     let i = 0, doneSec = 0, doneChars = 0;
     $("#tl").hidden = $("#pz").hidden = false; $("#pz").textContent = "⏸ Pause";
 
@@ -159,10 +164,10 @@ async function lesson(id) {
       if (i >= parts.length) return stop();
       au.defaultPlaybackRate = au.playbackRate = V;
       hl(parts[i]);
-      au.src = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(parts[i++]);
+      au.src = urls[i] || "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(parts[i]); i++;
       au.play().catch(() => { toast?.("Son indisponible"); stop(); });
     };
-    au = new Audio(); au.ontimeupdate = tick; au.onended = next; au.onerror = () => { toast?.("Son indisponible"); stop(); };
+    au.ontimeupdate = tick; au.onended = next; au.onerror = () => { toast?.("Son indisponible"); stop(); };
     next();
   });
   $("#pz")?.addEventListener("click", () => {
