@@ -1,8 +1,45 @@
 "use strict";
+
+// ---------- thèmes enfants (lecture immédiate pour éviter tout flash)
+const THEMES = [
+  { id: "village", name: "Le village des amis", color: "#4DB2F6", icons: "🐰🏠" },
+  { id: "foret", name: "L'aventure de la forêt", color: "#4D8B4C", icons: "🦉🌲" },
+  { id: "papier", name: "Papier & gommettes", color: "#F3E7B8", icons: "✏️⭐" },
+  { id: "espace", name: "Mission espace", color: "#151136", icons: "🚀🪐" }
+];
+function getTheme() {
+  try {
+    const saved = localStorage.getItem("cartable_theme");
+    if (THEMES.some((t) => t.id === saved)) return saved;
+  } catch {}
+  return "village";
+}
+function applyTheme(id) {
+  const t = THEMES.find((x) => x.id === id) || THEMES[0];
+  document.documentElement.dataset.theme = t.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t.color);
+  return t.id;
+}
+function setTheme(id) {
+  const active = applyTheme(id);
+  try { localStorage.setItem("cartable_theme", active); } catch {}
+  return active;
+}
+applyTheme(getTheme());
+
 const B = "https://nsejfmvmlgpnvcikyyub.supabase.co";
 const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zZWpmbXZtbGdwbnZjaWt5eXViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODAzMjIsImV4cCI6MjExMTk1NjMyMn0.Oc0sC22jrSkJRM0f_o6XwgDU5sRMh2j1mhVOSH37PV0"; // clé publique anon (les droits réels passent par le code famille côté base)
-const SUBJECTS = { "Français": ["#FDE8DC", "#B84A14"], "Maths": ["#DCEAFB", "#1E56A0"], "Histoire-Géo": ["#FEF3C7", "#92400E"], "Sciences": ["#DCFCE7", "#166534"],
-  "Anglais": ["#EDE9FE", "#5B21B6"], "Arts": ["#FCE7F3", "#9D174D"], "Musique": ["#E0E7FF", "#3730A3"], "Sport": ["#CCFBF1", "#115E59"], "Autre": ["#F3ECE0", "#4B5563"] };
+const SUBJECTS = {
+  "Français": ["#FFE8D6", "#9E3B0C", "📖"],
+  "Maths": ["#DCEEFF", "#1A4D8F", "🔢"],
+  "Histoire-Géo": ["#FFF0C2", "#854008", "🌍"],
+  "Sciences": ["#D6F7E2", "#135D30", "🔬"],
+  "Anglais": ["#EAE2FF", "#501CA8", "🇬🇧"],
+  "Arts": ["#FFE0EE", "#961449", "🎨"],
+  "Musique": ["#DFE5FF", "#302A96", "🎵"],
+  "Sport": ["#CCF7EE", "#0E5752", "⚽"],
+  "Autre": ["#F3EBDC", "#454E5C", "⭐"]
+};
 const COLORS = ["#E8763A", "#3A7BD5", "#3FAE6A", "#9B6BD6", "#E36E9A"];
 const EMOJIS = ["🎒", "🦊", "🐼", "🦁", "🐸", "🦄", "🚀", "🌟", "🎨", "⚽", "🦖", "🦋"];
 const $ = (s) => document.querySelector(s);
@@ -10,6 +47,7 @@ const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<"
 const app = $("#app");
 let K = localStorage.getItem("cartable_k") || "";
 let TOK = sessionStorage.getItem("cartable_tok") || "";
+const starsCache = {}; // compteurs réels observés sans appel réseau supplémentaire
 
 // ---------- icônes SVG inline (trait 2px arrondi)
 const ICON = {
@@ -17,44 +55,57 @@ const ICON = {
   unlock: `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/>`,
   play: `<path d="M7.5 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/>`,
   pause: `<path d="M8.5 6v12M15.5 6v12" stroke-width="2.5"/>`,
-  stop: `<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/>`,
-  volume: `<path d="M11 5L6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>`,
+  stop: `<rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/>`,
+  volume: `<path d="M11 5L6 9H3v6h3l5 4V5Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>`,
   edit: `<path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4 11.5-11.5Z"/>`,
   trash: `<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>`,
   download: `<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>`,
-  camera: `<path d="M4 8a2 2 0 0 1 2-2h2.5l1.5-2h4l1.5 2H18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z"/><circle cx="12" cy="13" r="3.5"/>`,
-  folder: `<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>`,
   quiz: `<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.8"/><circle cx="12" cy="17.2" r="0.6" fill="currentColor"/>`,
-  check: `<path d="M5 13l4.5 4.5L19 7.5"/>`,
-  x: `<path d="M6 6l12 12M18 6L6 18"/>`,
+  check: `<path d="M5 13l4.5 4.5L19 7.5" stroke-width="2.6"/>`,
+  x: `<path d="M6 6l12 12M18 6L6 18" stroke-width="2.6"/>`,
   book: `<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5ZM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5A2.5 2.5 0 0 1 20 22V5.5Z"/>`,
-  bookmark: `<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4V4Z"/>`,
   clip: `<path d="M21 11.5l-8.8 8.8a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/>`,
-  turtle: `<path d="M3 16h14a3 3 0 0 0 3-2.5A2 2 0 0 0 18 11.5h-1.2A6.5 6.5 0 0 0 4 14.5V16Z"/><path d="M6.5 16v3M14.5 16v3"/><circle cx="18.2" cy="13.2" r="0.7" fill="currentColor"/>`,
-  hare: `<path d="M13 10L11.5 4M15.5 10L17 4.5"/><path d="M4 17h12a3.5 3.5 0 0 0 3.5-3.5A3 3 0 0 0 16.5 10.5H12a6 6 0 0 0-6 4.5L4 17Z"/><path d="M6 17l-1.5 2.5M14.5 17l2 2.5"/>`,
-  plus: `<path d="M12 5v14M5 12h14"/>`,
-  back: `<path d="M19 12H5M11 6l-6 6 6 6"/>`,
+  plus: `<path d="M12 5v14M5 12h14" stroke-width="2.6"/>`,
+  back: `<path d="M19 12H5M11 6l-6 6 6 6" stroke-width="2.4"/>`,
   search: `<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/>`,
   chevron: `<path d="M9 6l6 6-6 6"/>`,
   copy: `<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
-  pen: `<path d="M4 20h16M15.5 4.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4 9.5-9.5Z"/>`,
-  math: `<path d="M5 8h6M8 5v6M14 8h5M5 16l5 4M10 16l-5 4M14 16h5M14 19h5"/>`,
-  globe: `<circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/>`,
-  leaf: `<path d="M5 19c2-9 7-14 14-14 0 7-5 12-14 14Z"/><path d="M5 19l6-6"/>`,
-  chat: `<path d="M5 6h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>`,
-  palette: `<path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4.5A3.5 3.5 0 0 0 21 8.5 5.5 5.5 0 0 0 15.5 3H12Z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1" fill="currentColor"/>`,
-  music: `<path d="M9 17V6l11-2v11"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="15.5" r="2.5"/>`,
-  sport: `<circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c3.5 3 3.5 8 0 11M18.5 6.5c-3.5 3-3.5 8 0 11"/>`
+  palette: `<path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4.5A3.5 3.5 0 0 0 21 8.5 5.5 5.5 0 0 0 15.5 3H12Z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.1" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1.1" fill="currentColor"/>`
 };
-const SUB_ICON = { "Français": "pen", "Maths": "math", "Histoire-Géo": "globe", "Sciences": "leaf", "Anglais": "chat", "Arts": "palette", "Musique": "music", "Sport": "sport", "Autre": "bookmark" };
 function ic(name, label) {
   const a = label ? `role="img" aria-label="${h(label)}"` : `aria-hidden="true"`;
   return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${a}>${ICON[name] || ""}</svg>`;
 }
 function brandLogo(cls = "brand-mark") {
-  return `<svg class="${cls}" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--accent)"/><path d="M36 33v-6a14 14 0 0 1 28 0v6" stroke="var(--bg)" stroke-width="5.5" stroke-linecap="round"/><rect x="20" y="33" width="60" height="44" rx="11" fill="var(--bg)"/><path d="M20 44a11 11 0 0 1 11-11h38a11 11 0 0 1 11 11v8c0 3.3-2.7 6-6 6H26c-3.3 0-6-2.7-6-6v-8Z" fill="var(--accent-soft)"/><path d="M22 52c8 4 18 6 28 6s20-2 28-6" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/><rect x="44" y="51" width="12" height="13" rx="3.5" fill="var(--ink)"/><circle cx="50" cy="57.5" r="2.2" fill="var(--mark)"/></svg>`;
+  return `<svg class="${cls}" viewBox="0 0 100 100" fill="none" aria-hidden="true"><rect width="100" height="100" rx="26" fill="var(--logo-bg)"/><circle cx="80" cy="20" r="9" fill="#FFE875" opacity="0.9"/><path d="M35 35v-6a15 15 0 0 1 30 0v6" stroke="var(--logo-stroke)" stroke-width="6" stroke-linecap="round"/><rect x="17" y="34" width="66" height="47" rx="15" fill="var(--logo-bag)" stroke="var(--logo-stroke)" stroke-width="4.5"/><path d="M17 47a13 13 0 0 1 13-13h40a13 13 0 0 1 13 13v7c0 4.4-3.6 8-8 8H25c-4.4 0-8-3.6-8-8v-7Z" fill="var(--logo-flap)" stroke="var(--logo-stroke)" stroke-width="4.5"/><rect x="43" y="54" width="14" height="15" rx="5" fill="var(--logo-clasp)" stroke="var(--logo-stroke)" stroke-width="3.5"/><circle cx="50" cy="61.5" r="2.6" fill="#FFFFFF"/></svg>`;
 }
-const EMPTY_ART = `<svg class="empty-art" viewBox="0 0 72 72" fill="none" aria-hidden="true"><rect x="10" y="14" width="52" height="44" rx="10" fill="var(--surface-alt)"/><path d="M36 14v44" stroke="var(--bg)" stroke-width="3"/><path d="M18 26h12M18 34h10M42 26h12M42 34h12M42 42h8" stroke="var(--ink-3)" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+function themeBtnHtml() {
+  return `<button type="button" class="icon-btn is-theme-btn" id="theme-btn" aria-label="Choisir le thème">${ic("palette")}</button>`;
+}
+function openThemePicker() {
+  const cur = getTheme();
+  dialog(`<h2>Choisis ton univers</h2>
+    <p class="muted">Change les couleurs et le décor de ton cartable.</p>
+    <div class="theme-grid" role="group" aria-label="Thèmes disponibles">${THEMES.map((t) => {
+      const active = t.id === cur;
+      return `<button type="button" class="theme-card ${active ? "is-current" : ""}" data-theme-pick="${t.id}" aria-pressed="${active}">
+        <span class="theme-preview tp-${t.id}" aria-hidden="true">${t.icons}</span>
+        <span class="theme-meta">
+          <span class="theme-name">${h(t.name)}</span>
+          ${active ? `<span class="theme-check" aria-label="Thème actif">${ic("check")}</span>` : ""}
+        </span>
+      </button>`;
+    }).join("")}</div>
+    <div class="row" style="margin-top:12px"><button type="button" class="grow" id="th-close">Fermer</button></div>`, (d) => {
+    d.querySelector("#th-close").onclick = () => d.close();
+    d.querySelectorAll("[data-theme-pick]").forEach((b) => {
+      b.onclick = () => {
+        setTheme(b.dataset.themePick);
+        d.close();
+      };
+    });
+  });
+}
 
 // ---------- réseau
 class Forbidden extends Error {}
@@ -83,18 +134,20 @@ async function gate() {
     } catch { history.replaceState(null, "", location.pathname); return noAccess("Ce lien d'invitation a déjà servi, expiré ou été révoqué."); }
     history.replaceState(null, "", location.pathname + "#/");
   }
-  if (!K) return noAccess("Ouvre le lien reçu d'un parent pour accéder au cartable.");
-  try { await rpc("cartable_profiles_list", { k: K }); } catch (e) { if (e instanceof Forbidden) { localStorage.removeItem("cartable_k"); K = ""; return noAccess("Cet appareil n'a plus accès (invitation expirée). Demande un nouveau lien."); } }
+  if (!K) return noAccess("Ouvre le lien magique reçu d'un parent pour entrer dans ton cartable.");
+  try { await rpc("cartable_profiles_list", { k: K }); } catch (e) { if (e instanceof Forbidden) { localStorage.removeItem("cartable_k"); K = ""; return noAccess("Cet appareil n'a plus accès (invitation expirée). Demande un nouveau lien à un parent."); } }
   route();
 }
 function noAccess(msg) {
+  document.body.classList.remove("is-parent");
   app.innerHTML = `<div class="view gate-screen">${brandLogo("gate-logo")}<h1>Cartable</h1>
-    <div class="card gate-card"><div class="gate-ic">${ic("lock")}</div><p>${h(msg)}</p></div></div>`;
+    <div class="card gate-card"><div class="gate-mascot mascot-slot m-gate" aria-hidden="true"></div><p>${h(msg)}</p></div></div>`;
 }
 
 // ---------- utilitaires UI
-function tag(s) { const [bg, fg] = SUBJECTS[s] || SUBJECTS.Autre; return `<span class="tag" style="background:${bg};color:${fg}">${h(s)}</span>`; }
-function subTile(s) { const [bg, fg] = SUBJECTS[s] || SUBJECTS.Autre; return `<div class="sub-tile" style="background:${bg};color:${fg}" aria-hidden="true">${ic(SUB_ICON[s] || "bookmark")}</div>`; }
+function subInfo(s) { return SUBJECTS[s] || SUBJECTS.Autre; }
+function tag(s) { const [bg, fg, em] = subInfo(s); return `<span class="tag" style="background:${bg};color:${fg}"><span aria-hidden="true">${em}</span><span>${h(s)}</span></span>`; }
+function subTile(s) { const [bg, fg, em] = subInfo(s); return `<div class="sub-tile" style="background:${bg};color:${fg}" aria-hidden="true">${em}</div>`; }
 const fdate = (d) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 function relDate(d) {
   const dt = new Date(d + "T12:00:00"), now = new Date();
@@ -154,6 +207,8 @@ async function logoutParent() { try { await rpc("cartable_parent_logout", P()); 
 window.addEventListener("hashchange", () => { if (K) route(); else gate(); });
 function route() {
   const [, a, b] = location.hash.split("/");
+  document.body.classList.toggle("is-parent", a === "parent");
+  window.scrollTo(0, 0);
   const go = { "": home, p: profile, l: lesson, add: add, quiz: quiz, parent: parent }[a || ""] || home;
   guarded(() => go(b));
 }
@@ -163,15 +218,25 @@ async function home() {
   app.innerHTML = `<div class="view">
     <header class="top">
       <div class="brand">${brandLogo()}<span class="brand-name">Cartable</span></div>
-      <button type="button" class="btn-ghost" id="par" aria-label="Accéder à l'espace parent">${ic(isParent() ? "unlock" : "lock")}<span>Parent</span></button>
+      <div class="top-actions">
+        ${themeBtnHtml()}
+        <button type="button" class="icon-btn is-parent-btn" id="par" aria-label="Accéder à l'espace parent">${ic(isParent() ? "unlock" : "lock")}</button>
+      </div>
     </header>
-    <div class="home-intro"><h1>Bonjour !</h1><p class="lead">${ps.length ? "Choisis ton cartable pour réviser." : "Prêt pour une nouvelle année."}</p></div>
-    ${ps.length ? `<div class="prof-grid">${ps.map((p) => `<button type="button" class="prof" data-id="${h(p.id)}">
-      <span class="prof-av" style="background:${h(p.color)}" aria-hidden="true">${h(p.emoji)}</span>
+    <div class="home-intro">
+      <span class="home-mascot mascot-slot" aria-hidden="true"></span>
+      <div>
+        <h1>Qui travaille aujourd'hui ?</h1>
+        <p class="lead">${ps.length ? "Touche ton cartable pour commencer !" : "Prêt pour une belle année d'école."}</p>
+      </div>
+    </div>
+    ${ps.length ? `<div class="prof-grid">${ps.map((p) => `<button type="button" class="prof" data-id="${h(p.id)}" style="--pc:${h(p.color)}">
+      <span class="prof-av" aria-hidden="true">${h(p.emoji)}</span>
       <span class="prof-name">${h(p.name)}</span>
-    </button>`).join("")}</div>` : `<div class="card empty">${EMPTY_ART}<p class="empty-title">Aucun profil</p><p>Un parent peut créer un profil dans l'espace Parent.</p></div>`}
+    </button>`).join("")}</div>` : `<div class="card empty"><div class="empty-mascot mascot-slot" aria-hidden="true"></div><p class="empty-title">Aucun profil</p><p>Un parent peut créer un profil avec le cadenas en haut à droite.</p></div>`}
   </div>`;
   app.querySelectorAll(".prof").forEach((b) => (b.onclick = () => (location.hash = "#/p/" + b.dataset.id)));
+  $("#theme-btn").onclick = openThemePicker;
   $("#par").onclick = async () => { if (isParent() || (await askPin())) location.hash = "#/parent"; };
 }
 
@@ -180,9 +245,29 @@ async function profile(pid) {
   const ps = await rpc("cartable_profiles_list", { k: K }); const p = ps.find((x) => x.id === pid);
   if (!p) return (location.hash = "#/");
   const ls = await rpc("cartable_lessons_list", { k: K, p_profile: pid, p_subject: filt.subject || null, p_status: filt.status || null, p_q: filt.q || null });
-  const emptyMsg = (filt.q || filt.subject) ? ["Aucune leçon trouvée", "Essaie une autre matière ou efface la recherche."]
-    : filt.status === "acquis" ? ["Aucune leçon acquise", "Réussis un quiz pour valider une leçon."]
-    : ["Tout est à jour", "Appuie sur Ajouter pour photographier une nouvelle leçon."];
+  // Mise à jour du compteur réel d'étoiles uniquement depuis les données déjà reçues (zéro requête supplémentaire)
+  if (typeof p.acquired_count === "number") starsCache[pid] = { ...(starsCache[pid] || {}), done: p.acquired_count };
+  else if (typeof p.acquis_count === "number") starsCache[pid] = { ...(starsCache[pid] || {}), done: p.acquis_count };
+  if (!filt.subject && !filt.q) {
+    if (filt.status === "acquis") starsCache[pid] = { ...(starsCache[pid] || {}), done: ls.length };
+    else if (filt.status === "a_revoir") starsCache[pid] = { ...(starsCache[pid] || {}), todo: ls.length };
+  }
+  const sc = starsCache[pid];
+  let starHtml = "";
+  if (sc && typeof sc.done === "number") {
+    const doneCount = sc.done;
+    const hasTotal = typeof sc.todo === "number" && (doneCount + sc.todo) > 0;
+    const total = hasTotal ? doneCount + sc.todo : Math.max(5, Math.ceil((doneCount + 1) / 5) * 5);
+    const ratio = total > 0 ? Math.min(1, doneCount / total) : 0;
+    starHtml = `<div class="star-bar" aria-label="${doneCount} étoile${doneCount > 1 ? "s" : ""} gagnée${doneCount > 1 ? "s" : ""}">
+      <span class="star-badge"><span aria-hidden="true">⭐</span><span class="num">${doneCount}</span></span>
+      <div class="star-track" aria-hidden="true"><div class="star-fill" style="transform:scaleX(${ratio.toFixed(3)})"></div></div>
+      <span class="star-goal num">${hasTotal ? `${doneCount}/${total}` : `Cap ${total} ⭐`}</span>
+    </div>`;
+  }
+  const emptyMsg = (filt.q || filt.subject) ? ["Aucune leçon ici", "Essaie une autre matière ou efface la recherche."]
+    : filt.status === "acquis" ? ["Pas encore d'étoile ici", "Réussis un quiz pour gagner ta première leçon acquise !"]
+    : ["Bravo, tout est à jour !", "Appuie sur le bouton jaune Ajouter pour enregistrer une leçon."];
   app.innerHTML = `<div class="view">
     <header class="top sticky-top">
       <div class="top-main">
@@ -190,35 +275,42 @@ async function profile(pid) {
         <span class="mini-av" style="background:${h(p.color)}" aria-hidden="true">${h(p.emoji)}</span>
         <h1 class="top-title">${h(p.name)}</h1>
       </div>
+      <div class="top-actions">${themeBtnHtml()}</div>
     </header>
+    ${starHtml}
     <div class="search-wrap">${ic("search")}<label class="sr-only" for="q">Rechercher une leçon</label><input id="q" type="search" placeholder="Rechercher une leçon…" value="${h(filt.q)}"></div>
     <div class="seg" role="group" aria-label="Statut des leçons">
       <button type="button" class="chip ${filt.status === "a_revoir" ? "on" : ""}" data-s="a_revoir" aria-pressed="${filt.status === "a_revoir"}">À revoir</button>
-      <button type="button" class="chip ${filt.status === "acquis" ? "on" : ""}" data-s="acquis" aria-pressed="${filt.status === "acquis"}">Acquises</button>
+      <button type="button" class="chip ${filt.status === "acquis" ? "on" : ""}" data-s="acquis" aria-pressed="${filt.status === "acquis"}">Acquises ⭐</button>
     </div>
     <div class="chips-scroll" role="group" aria-label="Filtrer par matière">
-      <button type="button" class="chip ${!filt.subject ? "on" : ""}" data-m="" aria-pressed="${!filt.subject}">Tout</button>${Object.keys(SUBJECTS).map((s) => `<button type="button" class="chip ${filt.subject === s ? "on" : ""}" data-m="${h(s)}" aria-pressed="${filt.subject === s}">${h(s)}</button>`).join("")}
+      <button type="button" class="chip ${!filt.subject ? "on" : ""}" data-m="" aria-pressed="${!filt.subject}"><span class="chip-em" aria-hidden="true">✨</span><span>Tout</span></button>${Object.keys(SUBJECTS).map((s) => {
+        const [bg, fg, em] = subInfo(s);
+        return `<button type="button" class="chip ${filt.subject === s ? "on" : ""}" data-m="${h(s)}" aria-pressed="${filt.subject === s}" style="--sub-bg:${bg};--sub-fg:${fg}"><span class="chip-em" aria-hidden="true">${em}</span><span>${h(s)}</span></button>`;
+      }).join("")}
     </div>
     ${ls.map((l) => {
       const done = l.status === "acquis";
+      const [bg, fg] = subInfo(l.subject);
       const excerpt = (l.summary || l.content || "").slice(0, 110);
-      return `<article class="card lc" data-id="${h(l.id)}" tabindex="0" role="button">
+      return `<article class="card lc" data-id="${h(l.id)}" tabindex="0" role="button" style="--sub-bg:${bg};--sub-fg:${fg}">
         ${subTile(l.subject)}
         <div class="lc-body">
           <div class="lc-meta">${tag(l.subject)}<span class="muted lc-date">${h(relDate(l.lesson_date))}</span></div>
           <h2 class="lc-title">${h(l.title)}</h2>
           ${excerpt ? `<p class="muted lc-excerpt">${h(excerpt)}</p>` : ""}
-          <div class="lc-foot"><span class="status-pill ${done ? "is-done" : "is-todo"}">${ic(done ? "check" : "book")}<span>${done ? "Acquise" : "À revoir"}</span></span></div>
+          <div class="lc-foot"><span class="status-pill ${done ? "is-done" : "is-todo"}">${ic(done ? "check" : "book")}<span>${done ? "Acquise ⭐" : "À revoir"}</span></span></div>
         </div>
       </article>`;
-    }).join("") || `<div class="card empty">${EMPTY_ART}<p class="empty-title">${emptyMsg[0]}</p><p>${emptyMsg[1]}</p></div>`}
+    }).join("") || `<div class="card empty"><div class="empty-mascot mascot-slot m-list" aria-hidden="true"></div><p class="empty-title">${emptyMsg[0]}</p><p>${emptyMsg[1]}</p></div>`}
     <button type="button" class="pri fab" id="add">${ic("plus")}<span>Ajouter</span></button>
   </div>`;
   $("#back").onclick = () => (location.hash = "#/");
+  $("#theme-btn").onclick = openThemePicker;
   app.querySelectorAll(".lc").forEach((c) => kbdClick(c, () => (location.hash = "#/l/" + c.dataset.id)));
   app.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { filt.status = b.dataset.s; profile(pid); }));
   app.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { filt.subject = b.dataset.m; profile(pid); }));
-  let t; $("#q").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { filt.q = e.target.value; profile(pid).then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(99, 99); }); }, 400); };
+  let t; $("#q").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { filt.q = e.target.value; profile(pid).then(() => { const q = $("#q"); q?.focus(); q?.setSelectionRange(99, 99); }); }, 400); };
   $("#add").onclick = async () => { if (isParent() || (await askPin())) location.hash = "#/add/" + pid; };
   if (filt.subject) $(".chips-scroll .chip.on")?.scrollIntoView({ inline: "center", block: "nearest" });
 }
@@ -235,12 +327,12 @@ async function lesson(id) {
     </header>
     <div class="lesson-meta">
       ${tag(l.subject)}
-      <span class="status-pill ${done ? "is-done" : "is-todo"}">${ic(done ? "check" : "book")}<span>${done ? "Acquise" : "À revoir"}</span></span>
+      <span class="status-pill ${done ? "is-done" : "is-todo"}">${ic(done ? "check" : "book")}<span>${done ? "Acquise ⭐" : "À revoir"}</span></span>
     </div>
     <h1 class="lesson-title">${h(l.title)}</h1>
-    ${l.summary ? `<section class="card note-box"><div class="note-head">${ic("bookmark")}<span>À retenir</span></div><pre id="ts">${h(l.summary)}</pre></section>` : ""}
-    <button type="button" class="pri quiz-cta" id="quiz">${ic("quiz")}<span>Réviser avec un quiz</span></button>
-    <h2>Texte</h2>
+    ${l.summary ? `<section class="card note-box"><div class="note-head"><span class="note-bulb" aria-hidden="true">💡</span><span>À retenir</span></div><pre id="ts">${h(l.summary)}</pre></section>` : ""}
+    <button type="button" class="pri quiz-cta" id="quiz">${ic("quiz")}<span>Réviser avec le quiz</span></button>
+    <h2>Texte de la leçon</h2>
     <div class="card reading-card"><pre id="tc">${h(l.content) || "<i>(vide)</i>"}</pre></div>
     <div id="docs"></div>
     <div class="lesson-actions">
@@ -250,7 +342,7 @@ async function lesson(id) {
     <section class="player" aria-label="Lecteur audio de la leçon">
       <div class="player-inner">
         <div class="player-main">
-          ${playable ? `<button type="button" class="play-btn" id="say" aria-label="Écouter la leçon">${ic("play")}</button><button type="button" class="pause-btn" id="pz" hidden aria-label="Mettre en pause">${ic("pause")}</button>` : ""}
+          ${playable ? `<button type="button" class="play-btn" id="say" aria-label="Écouter la leçon">${ic("volume")}</button><button type="button" class="pause-btn" id="pz" hidden aria-label="Mettre en pause">${ic("pause")}</button>` : ""}
           <div class="player-track">
             <div class="player-title">${h(l.title)}</div>
             <div class="muted player-hint">${playable ? "Écouter la leçon à voix haute" : "Aucun texte à lire"}</div>
@@ -258,9 +350,9 @@ async function lesson(id) {
           </div>
         </div>
         <label class="speed-row" for="vs">
-          <span class="speed-side">${ic("turtle", "Lent")}<span>Vitesse</span></span>
+          <span class="speed-side"><span class="speed-animal" role="img" aria-label="Lent">🐢</span><span>Vitesse</span></span>
           <input id="vs" type="range" min="0.5" max="1.1" step="0.05">
-          <span class="speed-side">${ic("hare", "Rapide")}<b class="speed-val" id="vv"></b></span>
+          <span class="speed-side"><span class="speed-animal" role="img" aria-label="Rapide">🐇</span><b class="speed-val" id="vv"></b></span>
         </label>
       </div>
     </section>
@@ -289,7 +381,7 @@ async function lesson(id) {
     blocks.forEach((b) => { if (b.el) b.el.innerHTML = h(b.t); }); blocks.forEach((b) => (b.pos = 0));
     if (au) { au.ontimeupdate = au.onended = au.onerror = null; au.pause(); au = null; }
     const b = $("#say");
-    if (b) { b.innerHTML = ic("play"); b.setAttribute("aria-label", "Écouter la leçon"); b.classList.remove("is-playing"); }
+    if (b) { b.innerHTML = ic("volume"); b.setAttribute("aria-label", "Écouter la leçon"); b.classList.remove("is-playing"); }
     $(".player")?.classList.remove("is-playing");
     if ($("#tl")) $("#tl").hidden = $("#pz").hidden = true;
   };
@@ -339,6 +431,7 @@ async function lesson(id) {
     if (!isParent() && !(await askPin())) return;
     if (!confirm("Supprimer cette leçon et ses documents ?")) return;
     await rpc("cartable_lesson_delete", { ...P(), p_id: id }); edge({ action: "purge", ...P(), profileId: l.profile_id }).catch(() => {});
+    delete starsCache[l.profile_id];
     location.hash = "#/p/" + l.profile_id;
   });
   for (const d of l.documents) {
@@ -370,6 +463,7 @@ function editLesson(l) {
       try {
         await rpc("cartable_lesson_save", { ...P(), p_id: l.id, p_profile: l.profile_id, p_subject: d.querySelector("#s").value, p_title: d.querySelector("#t").value,
           p_date: d.querySelector("#d").value, p_content: d.querySelector("#c").value, p_summary: d.querySelector("#r").value, p_status: d.querySelector("#st").value, p_docs: [] });
+        delete starsCache[l.profile_id];
         d.close(); route();
       } catch (e) { d.querySelector("#e").textContent = e instanceof Forbidden ? "Session parent expirée, reconnecte-toi." : "Titre et matière obligatoires."; }
     };
@@ -387,6 +481,12 @@ async function shrink(file) { // réduit les photos (≤2000 px, JPEG) : accél�
     return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
   } catch { return file; }
 }
+function thinkingCard(title, sub, slot = "m-add") {
+  return `<div class="card status-card">
+    <div class="think-mascot" aria-hidden="true"><span class="mascot-slot ${slot}"></span><span class="think-bubble">💭</span></div>
+    <div><b>${h(title)}</b><div class="muted">${h(sub)}</div></div>
+  </div>`;
+}
 async function add(pid) {
   app.innerHTML = `<div class="view">
     <header class="top sticky-top">
@@ -398,13 +498,13 @@ async function add(pid) {
     <div id="add-steps">${stepBar(1)}</div>
     <div class="drop-grid">
       <label class="drop drop-pri" for="cam">
-        <span class="drop-ic">${ic("camera")}</span>
+        <span class="drop-ic" aria-hidden="true">📷</span>
         <span><span class="drop-title">Prendre en photo</span><span class="drop-hint">Photographie directement la page du cahier</span></span>
         <input id="cam" class="sr-file" type="file" accept="image/*" capture="environment">
       </label>
       <label class="drop" for="fil">
-        <span class="drop-ic">${ic("folder")}</span>
-        <span><span class="drop-title">Choisir des fichiers</span><span class="drop-hint">Photos, PDF, Word, PowerPoint, audio ou texte (5 max)</span></span>
+        <span class="drop-ic" aria-hidden="true">📁</span>
+        <span><span class="drop-title">Mes fichiers</span><span class="drop-hint">Photos, PDF, Word, PowerPoint, audio ou texte (5 max)</span></span>
         <input id="fil" class="sr-file" type="file" multiple accept="image/*,application/pdf,audio/*,text/plain,.docx,.pptx">
       </label>
     </div>
@@ -418,7 +518,7 @@ async function add(pid) {
     try {
       setStep(1);
       for (let i = 0; i < files.length; i++) {
-        st.innerHTML = `<div class="card status-card"><span class="spin" aria-hidden="true"></span><div><b>Envoi ${i + 1}/${files.length}…</b><div class="muted">Préparation du fichier</div></div></div>`;
+        st.innerHTML = thinkingCard(`J'envoie le fichier ${i + 1}/${files.length}…`, "Je prépare ta page tout doucement !");
         const f = await shrink(files[i]); const fd = new FormData();
         fd.append("k", K); fd.append("tok", TOK); fd.append("profileId", pid); fd.append("file", f);
         ids.push((await edge(null, fd)).document.id);
@@ -426,13 +526,13 @@ async function add(pid) {
       let mode = "split";
       if (ids.length > 1) mode = confirm("Plusieurs pages : OK = une seule leçon (pages assemblées), Annuler = une leçon par page.") ? "merge" : "split";
       setStep(2);
-      st.innerHTML = `<div class="card status-card"><span class="spin" aria-hidden="true"></span><div><b>Lecture par l'IA…</b><div class="muted">Cela prend généralement 10 à 30 secondes.</div></div></div>`;
+      st.innerHTML = thinkingCard("Je lis attentivement ta leçon…", "Encore 10 à 30 secondes et ce sera prêt !");
       const { drafts } = await edge({ action: "extract", ...P(), documentIds: ids, mode });
       review(pid, drafts, 0);
     } catch (e) {
       if (e instanceof Forbidden) throw e;
       st.innerHTML = `<div class="err-box err" role="alert">${h(e.message)}</div>`
-        + (e.data?.documentId ? `<div class="card"><p class="muted">Le fichier a bien été conservé. Tu peux saisir la leçon manuellement.</p><button type="button" class="pri" id="manual">Créer la leçon à la main (fichier conservé)</button></div>` : "");
+        + (e.data?.documentId ? `<div class="card"><p class="muted">Le fichier a bien été conservé. Tu peux saisir la leçon à la main.</p><button type="button" class="pri" id="manual">Créer la leçon à la main (fichier conservé)</button></div>` : "");
       $("#manual")?.addEventListener("click", () => review(pid, [{ subject: "Autre", title: "Nouvelle leçon", content: "", summary: "", documentIds: ids.length ? ids : [e.data.documentId] }], 0));
     }
   };
@@ -468,12 +568,19 @@ function review(pid, drafts, i) {
     try {
       await rpc("cartable_lesson_save", { ...P(), p_id: null, p_profile: pid, p_subject: $("#s").value, p_title: $("#t").value, p_date: $("#d").value,
         p_content: $("#c").value, p_summary: $("#r").value, p_status: null, p_docs: d.documentIds });
+      delete starsCache[pid];
       if (i + 1 < drafts.length) review(pid, drafts, i + 1); else location.hash = "#/p/" + pid;
     } catch (e) { if (e instanceof Forbidden) throw e; $("#e").textContent = "Titre et matière obligatoires."; }
   });
 }
 
 // ---------- quiz
+function confettiHtml() {
+  const cols = ["#FFD447", "#FF7B93", "#6CD68E", "#5EC2FF", "#C39BFF", "#FFA552"];
+  return `<div class="confetti-layer" aria-hidden="true">${Array.from({ length: 14 }, (_, k) =>
+    `<span class="confetti-dot" style="left:${6 + k * 6.8}%;background:${cols[k % cols.length]};animation-delay:${(k % 5) * 140}ms"></span>`
+  ).join("")}</div>`;
+}
 async function quiz(lid) {
   const l = await rpc("cartable_lesson_get", { k: K, p_id: lid });
   app.innerHTML = `<div class="view">
@@ -484,7 +591,7 @@ async function quiz(lid) {
       </div>
     </header>
     <h2>${h(l.title)}</h2>
-    <div class="card status-card"><span class="spin" aria-hidden="true"></span><div><b>Préparation des questions…</b><div class="muted">Quelques secondes suffisent.</div></div></div>
+    ${thinkingCard("Je prépare 5 petites questions…", "Tiens-toi prêt, ça arrive tout de suite !", "m-quiz")}
   </div>`;
   $("#back").onclick = () => (location.hash = "#/l/" + lid);
   let qs; try { qs = (await edge({ action: "quiz", k: K, lessonId: lid })).questions; } catch (e) { if (e instanceof Forbidden) throw e; app.insertAdjacentHTML("beforeend", `<div class="err-box err" role="alert">${h(e.message)}</div>`); return; }
@@ -495,10 +602,15 @@ async function quiz(lid) {
     app.innerHTML = `<div class="view view-sticky">
       <header class="top sticky-top">
         <button type="button" class="icon-btn icon-btn-flat" id="back" aria-label="Quitter le quiz">${ic("x")}</button>
-        <span class="muted quiz-count">Question ${n + 1}/5</span>
+        <span class="quiz-count">Question ${n + 1}/5</span>
       </header>
-      <div class="quiz-steps" aria-hidden="true">${[0, 1, 2, 3, 4].map((k) => `<span class="qseg ${k < n ? "done" : k === n ? "cur" : ""}"></span>`).join("")}</div>
-      <h1 class="quiz-q">${h(q.question)}</h1>
+      <div class="quiz-steps" aria-label="Progression : question ${n + 1} sur 5">${[0, 1, 2, 3, 4].map((k) =>
+        `<span class="qseg ${k < n ? "done" : k === n ? "cur" : ""}" aria-hidden="true">${k <= n ? "★" : "☆"}</span>`
+      ).join("")}</div>
+      <div class="quiz-hero">
+        <span class="quiz-mascot mascot-slot m-quiz" aria-hidden="true"></span>
+        <h1 class="quiz-q">${h(q.question)}</h1>
+      </div>
       <div>${q.options.map((o, i) => `<button type="button" class="opt" data-i="${i}"><span class="opt-key">${letters[i] || i + 1}</span><span class="opt-txt">${h(o)}</span><span class="opt-mark" aria-hidden="true"></span></button>`).join("")}</div>
       <div id="fb" aria-live="polite"></div>
     </div>`;
@@ -511,32 +623,39 @@ async function quiz(lid) {
       });
       if (good) score++;
       else { b.classList.add("bad"); b.querySelector(".opt-mark").innerHTML = ic("x", "Mauvaise réponse"); }
-      $("#fb").innerHTML = `<div class="card fb-card"><div class="fb-head ${good ? "ok" : "err"}">${ic(good ? "check" : "x")}<span>${good ? "Bonne réponse !" : "Pas tout à fait"}</span></div><p>${h(q.explication)}</p></div>
-        <div class="sticky-bar"><div class="sticky-bar-inner"><button type="button" class="pri grow" id="nx">${n < 4 ? "Suivante" : "Terminer"}</button></div></div>`;
+      $("#fb").innerHTML = `<div class="card fb-card"><div class="fb-head ${good ? "ok" : "err"}">${ic(good ? "check" : "x")}<span>${good ? "Bravo, bonne réponse !" : "Pas tout à fait, regardons ensemble"}</span></div><p>${h(q.explication)}</p></div>
+        <div class="sticky-bar"><div class="sticky-bar-inner"><button type="button" class="btn-sun grow" id="nx">${n < 4 ? "Question suivante" : "Voir ma récompense !"}</button></div></div>`;
       $("#nx").onclick = () => (++n < 5 ? show() : end());
     }));
   };
   const end = async () => {
     let r = null; try { r = await rpc("cartable_review_record", { k: K, p_lesson: lid, p_score: score, p_total: 5 }); } catch {}
-    const circ = 2 * Math.PI * 58;
+    if (r?.status === "acquis" && l?.profile_id) delete starsCache[l.profile_id];
+    const circ = 2 * Math.PI * 56;
     const offset = (circ * (1 - score / 5)).toFixed(1);
-    const title = score >= 4 ? "🎉 Bravo !" : score === 3 ? "Bien joué !" : "Continue comme ça !";
+    const trophy = score >= 4 ? "🏆" : score === 3 ? "🌟" : "⭐";
+    const title = score >= 4 ? "Bravo champion !" : score === 3 ? "Super travail !" : "Bien essayé, continue !";
     app.innerHTML = `<div class="view">
       <h1 class="score-title">${title}</h1>
-      <div class="card score-card">
-        <div class="score-ring">
-          <svg viewBox="0 0 140 140" aria-hidden="true">
-            <circle class="ring-bg" cx="70" cy="70" r="58" fill="none" stroke-width="11"/>
-            <circle class="ring-fg ${score >= 4 ? "is-great" : ""}" cx="70" cy="70" r="58" fill="none" stroke-width="11" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset}"/>
-          </svg>
-          <div class="score-val"><strong>${score}</strong><span>sur 5</span></div>
+      <div class="score-wrap">
+        ${score >= 3 ? confettiHtml() : ""}
+        <div class="card score-card">
+          <div class="score-trophy" aria-hidden="true">${trophy}</div>
+          <div class="score-stars" aria-label="${score} étoiles sur 5">${[0, 1, 2, 3, 4].map((k) => `<span class="${k < score ? "" : "s-off"}" aria-hidden="true">⭐</span>`).join("")}</div>
+          <div class="score-ring">
+            <svg viewBox="0 0 140 140" aria-hidden="true">
+              <circle class="ring-bg" cx="70" cy="70" r="56" fill="none" stroke-width="12"/>
+              <circle class="ring-fg ${score >= 4 ? "is-great" : ""}" cx="70" cy="70" r="56" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset}"/>
+            </svg>
+            <div class="score-val"><strong>${score}</strong><span>sur 5</span></div>
+          </div>
+          ${r ? (r.status === "acquis" ? `<div class="ok status-inline">${ic("check")}<span>Leçon acquise ! ⭐</span></div>`
+            : `<p class="lead">${score >= 4 ? "Encore une belle révision et elle sera acquise !" : "On la revoit bientôt ensemble, tu vas y arriver !"}</p>`) : ""}
         </div>
-        ${r ? (r.status === "acquis" ? `<div class="ok status-inline">${ic("check")}<span>Leçon acquise !</span></div>`
-          : `<p class="lead">${score >= 4 ? "Encore une bonne révision et elle sera acquise." : "On la revoit bientôt ensemble."}</p>`) : ""}
       </div>
       <div class="row" style="margin-top:16px">
-        <button type="button" class="pri grow" id="again">Rejouer</button>
-        <button type="button" class="grow" id="bk">Retour</button>
+        <button type="button" class="btn-sun grow" id="again">Rejouer</button>
+        <button type="button" class="grow" id="bk">Retour à la leçon</button>
       </div>
     </div>`;
     $("#again").onclick = () => quiz(lid); $("#bk").onclick = () => (location.hash = "#/l/" + lid);
@@ -550,6 +669,8 @@ async function parent() {
   const [ps, inv, dash] = await Promise.all([rpc("cartable_profiles_list", { k: K }), rpc("cartable_invites_list", P()), rpc("cartable_dashboard", P())]);
   const now = Date.now();
   const stPill = { active: "is-done", utilisée: "is-neutral", expirée: "is-todo", révoquée: "is-bad" };
+  const colorById = Object.fromEntries(ps.map((p) => [p.id, p.color]));
+  dash.forEach((d) => { starsCache[d.profile_id] = { done: Math.max(0, (d.lessons || 0) - (d.to_review || 0)), todo: d.to_review || 0 }; });
   app.innerHTML = `<div class="view">
     <header class="top sticky-top">
       <div class="top-main">
@@ -562,13 +683,14 @@ async function parent() {
       const done = Math.max(0, (d.lessons || 0) - (d.to_review || 0));
       const ratio = d.lessons ? done / d.lessons : 0;
       const pct = Math.round(ratio * 100);
+      const barColor = colorById[d.profile_id] || "";
       return `<div class="card dash" data-go="${h(d.profile_id)}" tabindex="0" role="button">
         <div class="dash-head">
           <span class="dash-who"><span class="dash-emoji" aria-hidden="true">${h(d.emoji)}</span><span>${h(d.name)}</span></span>
           ${d.due_today ? `<span class="status-pill is-todo num">${d.due_today} à réviser</span>` : ic("chevron")}
         </div>
         <div class="pbar-head"><span class="muted num">${done} / ${d.lessons} acquise${done > 1 ? "s" : ""}</span><span class="pbar-pct">${pct}&nbsp;%</span></div>
-        <div class="pbar" aria-hidden="true"><div class="pbar-fill" style="transform:scaleX(${ratio.toFixed(3)})"></div></div>
+        <div class="pbar" aria-hidden="true"><div class="pbar-fill" style="${barColor ? `--bar-c:${h(barColor)};` : ""}transform:scaleX(${ratio.toFixed(3)})"></div></div>
         <div class="dash-stats">
           <div class="muted">${d.lessons} leçon${d.lessons > 1 ? "s" : ""} · ${d.to_review} à revoir · <b>${d.due_today} à réviser aujourd'hui</b></div>
           <div class="muted">${d.last_quiz_at ? `Dernier quiz : ${h(fdate(d.last_quiz_at.slice(0, 10)))} · moyenne ${d.avg_pct}&nbsp;%` : "Aucun quiz effectué"}</div>
