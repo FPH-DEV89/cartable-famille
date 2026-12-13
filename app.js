@@ -415,7 +415,7 @@ function route() {
   const [, a, b] = location.hash.split("/");
   document.body.classList.toggle("is-parent", a === "parent");
   window.scrollTo(0, 0);
-  const go = { "": home, p: profile, l: lesson, add: add, quiz: quiz, parent: parent }[a || ""] || home;
+  const go = { "": home, p: profile, l: lesson, add: add, quiz: quiz, dictee: dictee, parent: parent }[a || ""] || home;
   guarded(() => go(b));
 }
 
@@ -1308,6 +1308,7 @@ async function lesson(id) {
       <button type="button" class="${u.btnSun} w-full" id="quiz">
         ${ms("quiz", "text-[26px]", true)}<span>Réviser avec le quiz</span>
       </button>
+      <button type="button" class="${u.btnSec} w-full" id="dictee">${ms("edit_note", "text-[26px]", true)}<span>Faire une dictée</span></button>
       <section class="space-y-2">
         <h2 class="font-headline-md text-headline-md text-on-surface">Texte de la leçon</h2>
         <div class="${u.card} reading-lines relative ${th === "papier" ? "pt-6" : ""}">
@@ -1346,6 +1347,7 @@ async function lesson(id) {
   $("#back").onclick = () => (location.hash = "#/p/" + l.profile_id);
   $("#theme-btn").onclick = openThemePicker;
   $("#quiz").onclick = () => (location.hash = "#/quiz/" + id);
+  $("#dictee").onclick = () => (location.hash = "#/dictee/" + id);
   // <audio> (et non speechSynthesis): joue même avec le mode silencieux iPhone; play() du 1er morceau dans le geste tactile
   let au = null, V = +localStorage.cartableV || 0.75; // lent par défaut (enfant de 6 ans), réglable et mémorisé
   const vs = $("#vs"); vs.value = V; $("#vv").textContent = Math.round(V * 100) + "\u00A0%";
@@ -1598,6 +1600,40 @@ function confettiHtml() {
     `<span class="confetti-dot" style="left:${6 + k * 6.8}%;background:${cols[k % cols.length]};animation-delay:${(k % 5) * 140}ms"></span>`
   ).join("")}</div>`;
 }
+// Dictée: l'enfant écoute une phrase de la leçon (voix du lecteur), l'écrit, puis on compare. Sans IA, sans stockage.
+// shortcut: accents et apostrophes comptent, majuscules/ponctuation finale non; ne compte pas dans la série (pas de review_record).
+const norm = (t) => String(t).toLowerCase().replace(/[’`]/g, "'").replace(/[\s]+/g, " ").replace(/[.!?…\s]+$/, "").trim();
+const dicteeOk = (a, b) => norm(a) === norm(b);
+async function dictee(lid) {
+  const l = await rpc("cartable_lesson_get", { k: K, p_id: lid });
+  const ph = [...new Set(([l.summary, l.content].filter(Boolean).join(". ").match(/[^.!?\n]+[.!?]?/g) || []).map((x) => x.trim()))]
+    .filter((x) => { const n = x.split(/\s+/).length; return n >= 2 && n <= 15 && !/[\d=+*\/]/.test(x); }).slice(0, 5);
+  const u = ui(); setBodyMode("default");
+  const shell = (body) => { app.innerHTML = `${u.backdrop}<header class="${u.header}"><div class="flex items-center gap-3 min-w-0"><button type="button" class="${u.iconBtn}" id="back" aria-label="Retour à la leçon">${ms("arrow_back", "text-[26px]")}</button><h1 class="font-headline-md text-headline-md text-primary truncate">Dictée</h1></div></header><main class="relative z-10 flex-1 w-full max-w-md mx-auto px-margin pt-space-lg space-y-5">${body}</main>`; $("#back").onclick = () => (location.hash = "#/l/" + lid); };
+  if (!ph.length) { shell(`<div class="${u.errBox}" role="alert">Cette leçon n'a pas de phrase courte pour une dictée.</div>`); return; }
+  let urls = [];
+  try { urls = (await edge({ action: "tts", k: K, texts: ph })).urls; } catch (e) { if (e instanceof Forbidden) throw e; }
+  const au = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA="); // débloque le son iPhone dans le geste tactile
+  const say = (i) => { au.src = urls[i] || "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q=" + encodeURIComponent(ph[i]); au.playbackRate = +localStorage.cartableV || 0.75; au.play().catch(() => toast("Son indisponible")); };
+  let n = 0, score = 0;
+  const ask = () => {
+    shell(`<div class="${u.card} space-y-4 text-center"><p class="font-label-md text-label-md text-on-surface-variant">Phrase ${n + 1} sur ${ph.length}</p>
+      <button type="button" class="${u.btnSun} w-full" id="play">${ms("volume_up", "text-[26px]", true)}<span>Écouter la phrase</span></button>
+      <label class="sr-only" for="ans">Écris la phrase</label><input id="ans" class="${u.input}" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Écris ce que tu entends">
+      <button type="button" class="${u.btnSec} w-full" id="ok">Valider</button><div id="fb" aria-live="polite"></div></div>`);
+    $("#play").onclick = () => say(n);
+    $("#ok").onclick = () => {
+      const good = dicteeOk($("#ans").value, ph[n]); if (good) score++;
+      $("#ok").disabled = $("#ans").disabled = true;
+      $("#fb").innerHTML = `<p class="font-headline-sm text-headline-sm ${good ? "text-primary" : "text-error"}">${good ? "✅ Bravo !" : "À corriger"}</p>${good ? "" : `<p class="font-body-lg text-body-lg">${h(ph[n])}</p>`}<button type="button" class="${u.btnSun} w-full mt-3" id="nx">${n + 1 < ph.length ? "Phrase suivante" : "Voir mon résultat"}</button>`;
+      $("#nx").onclick = () => (++n < ph.length ? ask() : end());
+    };
+    say(n);
+  };
+  const end = () => { shell(`<div class="${u.card} text-center space-y-3"><h2 class="font-headline-lg text-headline-lg text-primary">${score === ph.length ? "Dictée parfaite ! 🏆" : "Bien joué ! 🌟"}</h2><p class="font-headline-md text-headline-md">${score} sur ${ph.length}</p><button type="button" class="${u.btnSun} w-full" id="again">Rejouer</button></div>`); $("#again").onclick = () => dictee(lid); };
+  ask();
+}
+
 async function quiz(lid) {
   const l = await rpc("cartable_lesson_get", { k: K, p_id: lid });
   lastProfileId = l?.profile_id || lastProfileId;
