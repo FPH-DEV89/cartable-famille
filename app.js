@@ -769,6 +769,21 @@ async function home() {
 // 2. LISTE DES LEÇONS (profile) — code Stitch fidèle pour les 4 thèmes
 // =========================================================================
 let filt = { subject: "", status: "a_revoir", q: "" };
+// Motivation: série de jours, quiz du jour, leçon à revoir, badges (calculés depuis cartable_progress, rien de stocké).
+const BADGES = [["streak", 3, "🔥", "3 jours d'affilée"], ["streak", 7, "🏅", "7 jours d'affilée"], ["streak", 30, "👑", "30 jours d'affilée"], ["total", 10, "🎯", "10 quiz"], ["perfect", 1, "💯", "Un 5/5"]];
+function progressHtml(g) {
+  const got = BADGES.filter(([k, n]) => g[k] >= n);
+  return `<section class="${ui().card} flex flex-col gap-2" aria-label="Ma progression">
+    <p class="font-headline-sm text-headline-sm text-on-surface">${g.streak ? `🔥 ${g.streak} jour${g.streak > 1 ? "s" : ""} d'affilée` : "Fais un quiz pour lancer ta série !"}</p>
+    <p class="font-body-md text-body-md text-on-surface-variant">${g.today ? "✅ Quiz du jour fait, bravo !" : "🎯 Objectif du jour : 1 quiz"}</p>
+    ${g.due ? `<a class="font-body-md text-body-md text-primary underline" href="#/quiz/${h(g.due_id)}">📚 ${g.due} leçon${g.due > 1 ? "s" : ""} à revoir aujourd'hui, c'est parti !</a>` : ""}
+    ${got.length ? `<p class="text-2xl" aria-label="Badges">${got.map(([, , e, t]) => `<span title="${h(t)}" role="img" aria-label="${h(t)}">${e}</span>`).join(" ")}</p>` : ""}
+  </section>`;
+}
+async function showProgress(pid) { // best effort: un échec réseau ne casse jamais la page
+  try { const g = await rpc("cartable_progress", { k: K, p_profile: pid }); app.querySelector("main")?.insertAdjacentHTML("afterbegin", progressHtml(g)); } catch {}
+}
+
 async function profile(pid) {
   lastProfileId = pid;
   const ps = await rpc("cartable_profiles_list", { k: K });
@@ -1235,8 +1250,9 @@ async function profile(pid) {
     if (filt.subject) $(".chips-scroll .chip.on")?.scrollIntoView({ inline: "center", block: "nearest" });
     wireBottomNav({ pid, firstLessonId: ls[0]?.id || "" });
   };
-  activeRerender = renderProfile;
+  activeRerender = () => { renderProfile(); showProgress(pid); };
   renderProfile();
+  showProgress(pid);
 }
 
 // =========================================================================
@@ -2042,6 +2058,7 @@ async function quiz(lid) {
       $("#theme-btn").onclick = openThemePicker;
       $("#again").onclick = () => quiz(lid);
       $("#bk").onclick = () => (location.hash = "#/l/" + lid);
+      if (l?.profile_id) showProgress(l.profile_id);
     };
     activeRerender = renderEnd;
     renderEnd();
