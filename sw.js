@@ -1,6 +1,14 @@
 // reseau d'abord (toujours a jour), cache en secours hors ligne
-const C = "cartable-v7";
-self.oninstall = e => { e.waitUntil(caches.open(C).then(c => c.addAll(["./", "index.html", "app.js", "manifest.json", "icon.svg"]))); self.skipWaiting(); };
+const C = "cartable-v8";
+const PRECACHE = [
+  "./", "index.html", "app.js", "manifest.json", "icon.svg",
+  "theme-village.css", "theme-foret.css", "theme-papier.css", "theme-espace.css",
+  "assets/img1.jpg", "assets/img2.jpg", "assets/img3.jpg", "assets/img4.jpg",
+  "assets/img5.jpg", "assets/img6.jpg", "assets/img7.jpg", "assets/img8.jpg",
+  "assets/img9.jpg", "assets/img10.jpg", "assets/img11.jpg", "assets/img12.jpg",
+  "assets/img13.jpg", "assets/img14.jpg", "assets/img15.jpg", "assets/img16.jpg"
+];
+self.oninstall = e => { e.waitUntil(caches.open(C).then(c => c.addAll(PRECACHE))); self.skipWaiting(); };
 self.onactivate = e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim()));
 self.onfetch = e => {
   const u = new URL(e.request.url);
