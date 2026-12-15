@@ -320,8 +320,12 @@ function noAccess(msg) {
     <div class="${u.card} w-full flex flex-col items-center gap-4">
       <div class="w-24 h-24 rounded-full bg-primary-fixed flex items-center justify-center text-5xl shadow-sm" aria-hidden="true">${u.mascotEmoji}</div>
       <p class="font-body-md text-body-md text-on-surface">${h(msg)}</p>
+      <input id="lk" class="w-full rounded-xl border p-3 text-center" placeholder="Colle ici le lien magique" aria-label="Lien magique" autocapitalize="off" autocorrect="off">
+      <button id="lkgo" type="button" class="font-body-md text-primary underline">Entrer</button>
     </div>
   </main>`;
+  // iOS: l'app installée n'a pas le stockage de Safari → on colle le lien reçu
+  $("#lkgo").onclick = () => { const m = $("#lk").value.match(/#?([ki])=([A-Za-z0-9]{16,64})/); if (m) { location.hash = "#" + m[1] + "=" + m[2]; location.reload(); } };
 }
 
 // ---------- utilitaires UI
