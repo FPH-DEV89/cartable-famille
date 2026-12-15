@@ -304,6 +304,8 @@ async function gate() {
     } catch { history.replaceState(null, "", location.pathname); return noAccess("Ce lien d'invitation a déjà servi, expiré ou été révoqué."); }
     history.replaceState(null, "", location.pathname + "#/");
   }
+  // iOS: l'app installée a un stockage séparé de Safari → on embarque le code dans start_url du manifest
+  if (K) fetch("manifest.json").then((r) => r.json()).then((mf) => { mf.start_url = location.origin + location.pathname + "#k=" + K; mf.icons.forEach((i) => (i.src = new URL(i.src, location.href).href)); document.querySelector('link[rel=manifest]').href = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: "application/manifest+json" })); }).catch(() => {});
   if (!K) return noAccess("Ouvre le lien magique reçu d'un parent pour entrer dans ton cartable.");
   try { await rpc("cartable_profiles_list", { k: K }); } catch (e) { if (e instanceof Forbidden) { localStorage.removeItem("cartable_k"); K = ""; return noAccess("Cet appareil n'a plus accès (invitation expirée). Demande un nouveau lien à un parent."); } }
   route();
