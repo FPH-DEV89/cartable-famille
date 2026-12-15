@@ -1,5 +1,5 @@
 // reseau d'abord (toujours a jour), cache en secours hors ligne
-const C = "cartable-v9";
+const C = "cartable-v10";
 const PRECACHE = [
   "./", "index.html", "app.js", "manifest.json", "icon.svg", "icon-180.png",
   "theme-village.css", "theme-foret.css", "theme-papier.css", "theme-espace.css",

@@ -425,6 +425,18 @@ function route() {
   guarded(() => go(b));
 }
 
+// Barre du bas unique (Accueil/Leçons/Quiz/Étoiles) pour village, papier, espace: même menu quel que soit le thème.
+const NAVCFG = {
+  village: { box: "fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface-container-low shadow-lg rounded-t-lg", it: "rounded-full px-4 py-2 active:translate-y-0.5", off: "hover:bg-surface-container", lab: "mt-0.5", home: "Village" },
+  papier: { box: "fixed bottom-0 left-0 w-full z-50 docked full-width rounded-t-xl bg-surface-container-lowest shadow-lg flex justify-around items-center px-space-sm py-space-xs", it: "rounded-xl px-space-md py-space-sm active:translate-y-0.5", off: "hover:bg-surface-container", lab: "mt-space-xs", home: "Accueil" },
+  espace: { box: "bg-surface-container shadow-lg rounded-t-lg fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-space-sm", it: "rounded-full px-space-md py-space-xs active:translate-y-1", off: "hover:bg-surface-container-high hover:text-on-surface", lab: "mt-0.5", home: "Accueil" },
+};
+function navBar(th, active, pid) {
+  const c = NAVCFG[th];
+  const item = (k, icon, label) => `<a data-nav="${k}" ${active === k ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center min-w-[56px] min-h-[56px] transition-all duration-150 ${c.it} ${active === k ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant " + c.off}" href="${k === "home" ? "#/" : "#/p/" + h(pid)}"><span class="material-symbols-outlined"${active === k ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>${icon}</span><span class="font-label-sm text-label-sm ${c.lab}">${label}</span></a>`;
+  return `<nav aria-label="Navigation principale" class="${c.box}">${item("home", "home", c.home)}${item("lecons", "menu_book", "Leçons")}${item("quiz", "quiz", "Quiz")}${item("etoiles", "star", "Étoiles")}</nav>`;
+}
+
 // ---------- helpers BottomNavBar Stitch (liés aux vraies routes Cartable)
 function wireBottomNav(ctx) {
   app.querySelectorAll("[data-nav]").forEach((a) => {
@@ -524,20 +536,7 @@ async function home() {
         </section>
       </main>
       <!-- BottomNavBar -->
-      <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface-container-low rounded-t-lg shadow-lg md:hidden">
-        <a data-nav="home" aria-current="page" class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-2 active:translate-y-0.5 transition-all duration-150 min-w-[56px] min-h-[56px]" href="#/">
-          <span class="material-symbols-outlined text-2xl">home</span>
-          <span class="font-label-sm text-label-sm">Village</span>
-        </a>
-        <a data-nav="lecons" class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-2 hover:bg-surface-container rounded-full active:translate-y-0.5 transition-all duration-150 min-w-[56px] min-h-[56px]" href="#/">
-          <span class="material-symbols-outlined text-2xl">school</span>
-          <span class="font-label-sm text-label-sm">Activités</span>
-        </a>
-        <a data-nav="etoiles" class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-2 hover:bg-surface-container rounded-full active:translate-y-0.5 transition-all duration-150 min-w-[56px] min-h-[56px]" href="#/">
-          <span class="material-symbols-outlined text-2xl">star</span>
-          <span class="font-label-sm text-label-sm">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("village","home","")}`;
     } else if (th === "foret") {
       const avBgs = ["bg-secondary-fixed", "bg-primary-fixed", "bg-tertiary-fixed"];
       app.innerHTML = `
@@ -683,11 +682,12 @@ async function home() {
           </button>`;
         }).join("")}</div>` : emptyBlock}
       </main>
-      <footer class="w-full max-w-md mx-auto px-margin pb-space-lg pt-space-sm flex justify-center">
+      <footer class="w-full max-w-md mx-auto px-margin pb-28 pt-space-sm flex justify-center">
         <button id="par" aria-label="Accéder à l'espace parent" class="inline-flex items-center gap-space-sm bg-surface-container-lowest text-on-surface-variant rounded-full px-space-lg py-space-sm min-h-[56px] sticker-shadow hover:bg-surface-container active:translate-y-0.5 transition-all duration-150" type="button">
           <span class="font-label-lg text-label-lg">${lockEmoji} Parent</span>
         </button>
-      </footer>`;
+      </footer>
+      ${navBar("papier","home","")}`;
     } else {
       const cardStyles = [
         { border: "border-primary-container glow-primary", av: "bg-primary-container", sub: "text-primary-container", arrow: "text-primary-container" },
@@ -750,7 +750,7 @@ async function home() {
           </button>`;
         }).join("")}</div>` : emptyBlock}
       </main>
-      <footer class="relative z-10 w-full max-w-md mx-auto px-margin pb-space-lg pt-space-sm flex items-center justify-between">
+      <footer class="relative z-10 w-full max-w-md mx-auto px-margin pb-28 pt-space-sm flex items-center justify-between">
         <button id="theme-btn" aria-label="Choisir le thème" class="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-surface-container-high border-2 border-secondary flex items-center justify-center text-secondary hover:bg-surface-bright transition-all duration-150 sticker-shadow" type="button">
           <span class="material-symbols-outlined text-headline-md">palette</span>
         </button>
@@ -758,7 +758,8 @@ async function home() {
           <span aria-hidden="true" class="text-body-md">${lockEmoji}</span>
           <span class="font-label-md text-label-md">Parent</span>
         </button>
-      </footer>`;
+      </footer>
+      ${navBar("espace","home","")}`;
     }
 
     app.querySelectorAll(".prof").forEach((b) => (b.onclick = () => { lastProfileId = b.dataset.id; location.hash = "#/p/" + b.dataset.id; }));
@@ -909,17 +910,7 @@ async function profile(pid) {
       <button id="add" aria-label="Ajouter une leçon" class="fixed bottom-24 right-5 z-40 min-h-[56px] px-5 py-3 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-lg text-label-lg border-b-4 border-tertiary-fixed-dim ambient-float-shadow flex items-center gap-2 active:translate-y-0.5 transition-all duration-150 hover:bg-tertiary-fixed-dim" type="button">
         <span class="material-symbols-outlined text-[26px]">add</span><span>Ajouter</span>
       </button>
-      <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface-container-low shadow-lg rounded-t-lg">
-        <a data-nav="home" class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-2 hover:bg-surface-container rounded-full active:translate-y-0.5 transition-all duration-150 min-w-[64px] min-h-[56px]" href="#/">
-          <span class="material-symbols-outlined text-[26px]">home</span><span class="font-label-sm text-label-sm mt-0.5">Village</span>
-        </a>
-        <a data-nav="lecons" ${isRevoir ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isRevoir ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container"} rounded-full px-4 py-2 active:translate-y-0.5 transition-all duration-150 min-w-[64px] min-h-[56px]" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined text-[26px]"${isRevoir ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>school</span><span class="font-label-sm text-label-sm mt-0.5">Activités</span>
-        </a>
-        <a data-nav="etoiles" ${isAcquis ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isAcquis ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container"} rounded-full px-4 py-2 active:translate-y-0.5 transition-all duration-150 min-w-[64px] min-h-[56px]" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined text-[26px]"${isAcquis ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>star</span><span class="font-label-sm text-label-sm mt-0.5">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("village",isRevoir?"lecons":isAcquis?"etoiles":"",pid)}`;
     } else if (th === "foret") {
       const cardPalette = [
         { bg: "bg-secondary-fixed", pill: "bg-secondary-fixed text-on-secondary-fixed", img: "assets/img2.jpg" },
@@ -1110,17 +1101,7 @@ async function profile(pid) {
       <button id="add" aria-label="Ajouter une leçon" class="fixed bottom-24 right-margin z-40 min-h-[64px] px-space-lg rounded-full bg-primary-container text-on-primary-container font-label-lg text-label-lg flex items-center gap-space-sm shadow-lg tactile-btn" type="button">
         <span class="material-symbols-outlined">add</span><span>Ajouter</span>
       </button>
-      <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 w-full z-50 docked full-width rounded-t-xl bg-surface-container-lowest shadow-lg flex justify-around items-center px-space-sm py-space-xs">
-        <a data-nav="lecons" ${isRevoir ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isRevoir ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container"} rounded-xl px-space-md py-space-sm min-h-[56px] min-w-[56px] active:translate-y-0.5 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined"${isRevoir ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>menu_book</span><span class="font-label-sm text-label-sm mt-space-xs">Leçons</span>
-        </a>
-        <a data-nav="quiz" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-sm min-h-[56px] min-w-[56px] hover:bg-surface-container rounded-xl active:translate-y-0.5 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined">quiz</span><span class="font-label-sm text-label-sm mt-space-xs">Quiz</span>
-        </a>
-        <a data-nav="etoiles" ${isAcquis ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isAcquis ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container"} rounded-xl px-space-md py-space-sm min-h-[56px] min-w-[56px] active:translate-y-0.5 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined"${isAcquis ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>star</span><span class="font-label-sm text-label-sm mt-space-xs">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("papier",isRevoir?"lecons":isAcquis?"etoiles":"",pid)}`;
     } else {
       const cardPalette = [
         { card: "sticker-shadow-gold border-primary-container", av: "bg-primary-container text-on-primary-container border-primary", pill: "bg-primary-container/20 text-primary-container", play: "bg-primary-container text-on-primary-container" },
@@ -1223,20 +1204,7 @@ async function profile(pid) {
       <button id="add" aria-label="Ajouter une leçon" class="sticker-shadow-gold fixed bottom-24 right-5 z-40 h-16 px-6 rounded-full bg-primary-container text-on-primary-container border-4 border-primary flex items-center gap-2 font-label-lg text-label-lg active:translate-y-1 transition-all duration-150" type="button">
         <span class="material-symbols-outlined text-headline-md">add</span><span>Ajouter</span>
       </button>
-      <nav aria-label="Navigation principale" class="bg-surface-container shadow-lg rounded-t-lg fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-space-sm">
-        <a data-nav="lecons" ${isRevoir ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isRevoir ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"} rounded-full px-space-md py-space-xs min-w-[56px] min-h-[56px] active:translate-y-1 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined"${isRevoir ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>menu_book</span><span class="font-label-sm text-label-sm mt-0.5">Leçons</span>
-        </a>
-        <a data-nav="ecouter" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-xs min-w-[56px] min-h-[56px] hover:bg-surface-container-high hover:text-on-surface rounded-full active:translate-y-1 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined">headphones</span><span class="font-label-sm text-label-sm mt-0.5">Écouter</span>
-        </a>
-        <a data-nav="quiz" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-xs min-w-[56px] min-h-[56px] hover:bg-surface-container-high hover:text-on-surface rounded-full active:translate-y-1 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined">quiz</span><span class="font-label-sm text-label-sm mt-0.5">Quiz</span>
-        </a>
-        <a data-nav="etoiles" ${isAcquis ? 'aria-current="page"' : ""} class="flex flex-col items-center justify-center ${isAcquis ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"} rounded-full px-space-md py-space-xs min-w-[56px] min-h-[56px] active:translate-y-1 transition-all duration-150" href="#/p/${h(pid)}">
-          <span class="material-symbols-outlined"${isAcquis ? ` style="font-variation-settings: 'FILL' 1;"` : ""}>star</span><span class="font-label-sm text-label-sm mt-0.5">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("espace",isRevoir?"lecons":isAcquis?"etoiles":"",pid)}`;
     }
 
     $("#back").onclick = () => (location.hash = "#/");
@@ -1915,17 +1883,7 @@ async function quiz(lid) {
           </button>` : ""}
         </div>
       </main>
-      <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-space-sm py-space-xs bg-surface-container-lowest rounded-t-xl shadow-lg">
-        <a data-nav="lecons" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-sm min-h-[56px] min-w-[56px] hover:bg-surface-container active:translate-y-0.5 transition-all duration-150 rounded-xl" href="#/p/${h(l.profile_id)}">
-          <span class="material-symbols-outlined text-2xl">menu_book</span><span class="font-label-sm text-label-sm mt-0.5">Leçons</span>
-        </a>
-        <a data-nav="quiz" aria-current="page" class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-xl px-space-md py-space-sm min-h-[56px] min-w-[56px] active:translate-y-0.5 transition-all duration-150" href="#/quiz/${h(lid)}">
-          <span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">quiz</span><span class="font-label-sm text-label-sm mt-0.5">Quiz</span>
-        </a>
-        <a data-nav="etoiles" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-sm min-h-[56px] min-w-[56px] hover:bg-surface-container active:translate-y-0.5 transition-all duration-150 rounded-xl" href="#/p/${h(l.profile_id)}">
-          <span class="material-symbols-outlined text-2xl">star</span><span class="font-label-sm text-label-sm mt-0.5">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("papier","quiz",l.profile_id)}`;
     } else {
       const badgeCls = [
         "bg-tertiary-container text-on-tertiary-container border-tertiary",
@@ -2015,20 +1973,7 @@ async function quiz(lid) {
           </button>` : ""}
         </div>
       </main>
-      <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-gutter py-space-sm bg-surface-container rounded-t-lg shadow-lg">
-        <a data-nav="lecons" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-xs min-w-[56px] min-h-[56px] hover:bg-surface-container-high hover:text-on-surface rounded-full transition-all duration-150" href="#/p/${h(l.profile_id)}">
-          <span class="material-symbols-outlined text-2xl">menu_book</span><span class="font-label-sm text-label-sm">Leçons</span>
-        </a>
-        <a data-nav="ecouter" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-xs min-w-[56px] min-h-[56px] hover:bg-surface-container-high hover:text-on-surface rounded-full transition-all duration-150" href="#/l/${h(lid)}">
-          <span class="material-symbols-outlined text-2xl">headphones</span><span class="font-label-sm text-label-sm">Écouter</span>
-        </a>
-        <a data-nav="quiz" aria-current="page" class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-space-md py-space-xs min-w-[56px] min-h-[56px] transition-all duration-150" href="#/quiz/${h(lid)}">
-          <span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">quiz</span><span class="font-label-sm text-label-sm">Quiz</span>
-        </a>
-        <a data-nav="etoiles" class="flex flex-col items-center justify-center text-on-surface-variant px-space-md py-space-xs min-w-[56px] min-h-[56px] hover:bg-surface-container-high hover:text-on-surface rounded-full transition-all duration-150" href="#/p/${h(l.profile_id)}">
-          <span class="material-symbols-outlined text-2xl">star</span><span class="font-label-sm text-label-sm">Étoiles</span>
-        </a>
-      </nav>`;
+      ${navBar("espace","quiz",l.profile_id)}`;
     }
 
     $("#back").onclick = () => (location.hash = "#/l/" + lid);
